@@ -567,3 +567,170 @@ body {
   .logo { margin-bottom: 0; }
   .vitals-row { grid-template-columns: 1fr; }
 }
+
+/* ==================================================================== */
+/*  Ward overview (brief 3.1) + patient-detail additions                 */
+/* ==================================================================== */
+
+/* In ward view there's no right column, so let the main area span it. */
+.ward-main { grid-column: 2 / -1; }
+
+.ward-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 18px;
+  margin-top: 4px;
+}
+
+.ward-card {
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--card-bg);
+  border: none;
+  border-left: 5px solid var(--text-mute);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.ward-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(28, 111, 224, 0.14); }
+
+.ward-card.ward-stale { border-left-color: var(--red); }
+.ward-card.ward-live  { border-left-color: var(--green); }
+.ward-card.ward-idle  { border-left-color: var(--text-mute); }
+
+.ward-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.ward-name { font-weight: 700; font-size: 15px; }
+
+.ward-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #fff;
+  white-space: nowrap;
+}
+.ward-badge.ward-stale { background: var(--red); }
+.ward-badge.ward-live  { background: var(--green); }
+.ward-badge.ward-idle  { background: var(--text-mute); }
+
+.ward-vitals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.ward-vitals > div {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+.ward-metric {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-mute);
+  margin-bottom: 2px;
+}
+
+.ward-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-mute);
+}
+.ward-batt-low { color: var(--red); font-weight: 600; }
+.ward-status { color: var(--text-mute); padding: 20px 4px; }
+
+/* Detail view: back button + readings log card */
+.detail-topbar { margin-bottom: 8px; }
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--card-bg);
+  border: none;
+  cursor: pointer;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+.back-btn:hover { color: var(--blue-dark); }
+
+.readings-card {
+  background: var(--card-bg);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+  margin: 16px 0;
+}
+.readings-head { font-weight: 600; margin-bottom: 10px; }
+.readings-table-wrap { overflow-x: auto; }
+.readings-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.readings-table th, .readings-table td {
+  padding: 8px 12px; text-align: left; border-bottom: 1px solid #eef1f6; white-space: nowrap;
+}
+.readings-table th { color: var(--text-mute); font-weight: 600; }
+.readings-status { color: var(--text-mute); padding: 8px 0; }
+
+/* Ward severity badges (rule-derived) */
+.ward-card.ward-warning   { border-left-color: #e6a417; }
+.ward-card.ward-emergency { border-left-color: var(--red); }
+.ward-badge.ward-warning   { background: #e6a417; }
+.ward-badge.ward-emergency { background: var(--red); }
+.ward-trigger {
+  font-size: 12px;
+  color: var(--red);
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+/* ---------------- Emergency banner (brief 3.2) ---------------- */
+.emergency-banner {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--red);
+  color: #fff;
+  padding: 12px 22px;
+  box-shadow: 0 4px 24px rgba(224, 69, 63, 0.5);
+  animation: eb-slide 0.25s ease;
+}
+@keyframes eb-slide { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+
+.eb-pulse {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: #fff; flex: 0 0 auto;
+  animation: eb-blink 1s infinite;
+}
+@keyframes eb-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+
+.eb-body { flex: 1 1 auto; min-width: 0; }
+.eb-title { font-weight: 800; font-size: 15px; letter-spacing: 0.3px; }
+.eb-more { font-weight: 700; opacity: 0.9; }
+.eb-reason { font-size: 13px; opacity: 0.95; }
+
+.eb-btn {
+  border: none; cursor: pointer; font: inherit; font-weight: 700;
+  padding: 8px 16px; border-radius: 8px; text-decoration: none;
+  flex: 0 0 auto;
+}
+.eb-map  { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.eb-view { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.eb-ack  { background: #fff; color: var(--red); }
+.eb-btn:hover { filter: brightness(0.95); }
