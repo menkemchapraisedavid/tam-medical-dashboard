@@ -1,0 +1,16 @@
+:{$PORT}
+
+# Forward API calls to the Flask backend service.
+handle /api/* {
+	reverse_proxy https://tam-medical-dashboard-production.up.railway.app {
+		header_up Host tam-medical-dashboard-production.up.railway.app
+	}
+}
+
+# Serve the built React app for everything else.
+handle {
+	root * dist
+	file_server
+	try_files {path} /index.html
+	encode gzip
+}

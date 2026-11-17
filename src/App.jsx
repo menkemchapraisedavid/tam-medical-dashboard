@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from "react";
-import "./styles.css"
+import "./styles.css";
+import ReadingsTable from "./ReadingsTable";
+import WardOverview from "./WardOverview";
+import EmergencyBanner from "./EmergencyBanner";
 
 const API_BASE = "/api";
-
-/* Only these patient slots are wired to live data / are clickable,    */
-/* exactly like the brief asked for (1st, 2nd, 3rd patient only).      */
-const ACTIVE_PATIENT_SLOTS = 3;
 
 async function fetchPatients() {
   const res = await fetch(`${API_BASE}/patients`);
@@ -37,14 +36,7 @@ async function fetchGraphData(patientId) {
 /*  Fallback placeholder patients (used only until the backend answers */
 /*  or if a fetch fails, so the UI never renders empty).               */
 const FALLBACK_PATIENTS = [
-  { id: "p1", name: "Ngozi Ashu", condition: "Cancer", dob: "27/11/09", location: "Bokwai/Buea", bloodType: "AB", lat: 4.1596, lng: 9.2531 },
-  { id: "p2", name: "Tabe Divine", condition: "Diabetes", dob: "14/03/95", location: "Molyko/Buea", bloodType: "O+", lat: 4.1450, lng: 9.2820 },
-  { id: "p3", name: "Ebot Marcel", condition: "Hypertension", dob: "02/09/88", location: "Great Soppo/Buea", bloodType: "B+", lat: 4.1508, lng: 9.2668 },
-  { id: "p4", name: "Njoya Aicha", condition: "—", dob: "—", location: "—", bloodType: "—", lat: null, lng: null },
-  { id: "p5", name: "Beri Solange", condition: "—", dob: "—", location: "—", bloodType: "—", lat: null, lng: null },
-  { id: "p6", name: "Mbua Fritz", condition: "—", dob: "—", location: "—", bloodType: "—", lat: null, lng: null },
-  { id: "p7", name: "Achu Delphine", condition: "—", dob: "—", location: "—", bloodType: "—", lat: null, lng: null },
-  { id: "p8", name: "Fon Roland", condition: "—", dob: "—", location: "—", bloodType: "—", lat: null, lng: null },
+  { id: "patient01", name: "Patient 01", condition: "—", dob: "—", location: "—", bloodType: "—", lat: null, lng: null },
 ];
 
 /*  Small inline icon set (no external icon library required)          */
@@ -75,6 +67,9 @@ const Icon = {
   ),
   Nurse: () => (
     <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a4 4 0 1 1-4 4 4 4 0 0 1 4-4Zm0 10c4.4 0 8 2.2 8 5v3H4v-3c0-2.8 3.6-5 8-5Zm1 1.5h-2V15h-1.5v2H8v1.5h1.5V20H11v-1.5h1.5V17H14v-1.5Z"/></svg>
+  ),
+  Back: () => (
+    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6"/></svg>
   ),
   Close: () => (
     <svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M6 6l12 12M18 6 6 18"/></svg>
@@ -125,6 +120,8 @@ function DetailChart({ data, color, unit }) {
   const padT = 16;
   const padR = 16;
 
+  const [hover, setHover] = useState(null);
+
   if (!data || data.length === 0) {
     return <div className="detail-empty">No readings returned by the backend yet.</div>;
   }
@@ -145,12 +142,10 @@ function DetailChart({ data, color, unit }) {
 
   const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
   const yTicks = 4;
-  const [hover, setHover] = useState(null);
 
   return (
     <div className="detail-chart-wrap">
       <svg viewBox={`0 0 ${w} ${h}`} className="detail-chart">
-        {/* horizontal grid + y labels */}
         {Array.from({ length: yTicks + 1 }).map((_, i) => {
           const val = max - (range / yTicks) * i;
           const y = padT + (innerH / yTicks) * i;
@@ -163,7 +158,6 @@ function DetailChart({ data, color, unit }) {
             </g>
           );
         })}
-        {/* x labels (sparse) */}
         {points.map((p, i) => {
           const showEvery = Math.ceil(points.length / 6) || 1;
           if (i % showEvery !== 0 && i !== points.length - 1) return null;
@@ -263,9 +257,7 @@ function VitalModal({ metric, onClose }) {
   );
 }
 
-/*  MapCard: embeds an OpenStreetMap view centered on the patient's    */
-/*  coordinates — no API key required. Falls back to a placeholder     */
-/*  when the selected patient has no lat/lng (unwired placeholder rows)*/
+/*  MapCard                                                            */
 function MapCard({ patient }) {
   if (!patient || patient.lat == null || patient.lng == null) {
     return (
@@ -296,51 +288,8 @@ function MapCard({ patient }) {
   );
 }
 
-/*  Main App                                                           */
-export default function App() {
-  const [patients, setPatients] = useState(FALLBACK_PATIENTS);
-  const [selectedIdx, setSelectedIdx] = useState(0);
-  const [vitals, setVitals] = useState(null);
-  const [loadingVitals, setLoadingVitals] = useState(true);
-  const [graphError, setGraphError] = useState("");
-  const [openMetric, setOpenMetric] = useState(null);
-
-  /* Load the patient roster from the backend once on mount. */
-  useEffect(() => {
-    fetchPatients()
-      .then((list) => {
-        if (Array.isArray(list) && list.length > 0) setPatients(list);
-      })
-      .catch(() => {
-        /* keep fallback list on failure */
-      });
-  }, []);
-
-  const selectedPatient = patients[selectedIdx];
-
-  /* Reload vitals whenever the selected (active) patient changes. */
-  useEffect(() => {
-    let cancelled = false;
-    setLoadingVitals(true);
-    setGraphError("");
-    fetchGraphData(selectedPatient?.id)
-      .then((v) => {
-        if (!cancelled) setVitals(v);
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          setVitals(null);
-          setGraphError(error.message);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingVitals(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedPatient?.id]);
-
+/*  Patient detail view — your original dashboard, now a sub-view      */
+function PatientDetail({ patient, vitals, loadingVitals, graphError, onOpenMetric, onBack }) {
   const metrics = vitals
     ? [
         { key: "spo2", title: "SpO2", color: "#3fae55", unit: "%", data: vitals.spo2 },
@@ -350,73 +299,46 @@ export default function App() {
     : [];
 
   return (
-    <div className="tam-app">
-      {/* ---------------- Sidebar ---------------- */}
-      <aside className="sidebar">
-        <div className="logo">TAM</div>
-        <nav className="side-nav">
-          <button className="side-icon active" aria-label="Home"><Icon.Home /></button>
-          <button className="side-icon" aria-label="Notifications"><Icon.Bell /></button>
-          <button className="side-icon" aria-label="Vitals"><Icon.Pulse /></button>
-        </nav>
-        <div className="side-bottom">
-          <button className="side-icon" aria-label="Settings"><Icon.Settings /></button>
-          <button className="side-icon" aria-label="Logout"><Icon.Logout /></button>
-        </div>
-      </aside>
-
-      {/* ---------------- Main column ---------------- */}
+    <>
       <main className="main-col">
-        <div className="search-bar">
-          <input type="text" placeholder="Search" />
-          <Icon.Search />
+        <div className="detail-topbar">
+          <button className="back-btn" onClick={onBack}>
+            <Icon.Back /> Back to ward
+          </button>
         </div>
 
         <div className="greeting-banner">
           <div>
-            <span className="greeting-date">📅 July 13, 2026</span>
-            <h2>Good Morning Dr Chris</h2>
-            <p>Have a great day</p>
+            <span className="greeting-date">Patient detail</span>
+            <h2>{patient?.name ?? "—"}</h2>
+            <p>Live vitals from the wearable</p>
           </div>
-          <div className="doctor-avatar" aria-hidden="true">👨🏾‍⚕️</div>
+          <div className="doctor-avatar" aria-hidden="true">🧑🏾‍⚕️</div>
         </div>
 
         <div className="vitals-row">
-          <VitalCard
-            title="SpO2"
-            icon="🫁"
-            color="#3fae55"
-            unit="%"
-            data={vitals?.spo2}
-            onExpand={() => vitals && setOpenMetric(metrics[0])}
-          />
-          <VitalCard
-            title="Temperature"
-            icon="🌡️"
-            color="#b13fd1"
-            unit="°C"
-            data={vitals?.temperature}
-            onExpand={() => vitals && setOpenMetric(metrics[1])}
-          />
-          <VitalCard
-            title="Blood Rate"
-            icon="❤️"
-            color="#e0453f"
-            unit=" bpm"
-            data={vitals?.bloodRate}
-            onExpand={() => vitals && setOpenMetric(metrics[2])}
-          />
+          <VitalCard title="SpO2" icon="🫁" color="#3fae55" unit="%"
+            data={vitals?.spo2} onExpand={() => vitals && onOpenMetric(metrics[0])} />
+          <VitalCard title="Temperature" icon="🌡️" color="#b13fd1" unit="°C"
+            data={vitals?.temperature} onExpand={() => vitals && onOpenMetric(metrics[1])} />
+          <VitalCard title="Blood Rate" icon="❤️" color="#e0453f" unit=" bpm"
+            data={vitals?.bloodRate} onExpand={() => vitals && onOpenMetric(metrics[2])} />
         </div>
 
         {loadingVitals && <div className="vitals-status">Loading readings…</div>}
         {!loadingVitals && graphError && (
           <div className="vitals-status">
-            {graphError}. Start Flask with <code>python take.py</code> from <code>backend/flask</code>.
+            {graphError}. Start Flask with <code>python app.py</code> from <code>backend/flask</code>.
           </div>
         )}
 
+        <div className="readings-card">
+          <div className="readings-head">Readings log</div>
+          <ReadingsTable patientId={patient?.id} refreshMs={5000} />
+        </div>
+
         <div className="bottom-row">
-          <MapCard patient={selectedPatient} />
+          <MapCard patient={patient} />
 
           <div className="nurse-card">
             <div className="nurse-head">
@@ -436,7 +358,6 @@ export default function App() {
         </div>
       </main>
 
-      {/* ---------------- Right column ---------------- */}
       <aside className="right-col">
         <div className="profile-card">
           <div className="profile-head">
@@ -446,50 +367,161 @@ export default function App() {
           <div className="profile-body">
             <span className="profile-avatar">🧑🏾</span>
             <div>
-              <div className="profile-name">{selectedPatient?.name ?? "—"}</div>
-              <div className="profile-condition">{selectedPatient?.condition ?? "—"}</div>
+              <div className="profile-name">{patient?.name ?? "—"}</div>
+              <div className="profile-condition">{patient?.condition ?? "—"}</div>
             </div>
           </div>
           <div className="profile-stats">
             <div>
               <span className="stat-label">Date of birth</span>
-              <span className="stat-value">{selectedPatient?.dob ?? "—"}</span>
+              <span className="stat-value">{patient?.dob ?? "—"}</span>
             </div>
             <div>
               <span className="stat-label">Location</span>
-              <span className="stat-value">{selectedPatient?.location ?? "—"}</span>
+              <span className="stat-value">{patient?.location ?? "—"}</span>
             </div>
             <div>
               <span className="stat-label">Blood type</span>
-              <span className="stat-value">{selectedPatient?.bloodType ?? "—"}</span>
+              <span className="stat-value">{patient?.bloodType ?? "—"}</span>
             </div>
           </div>
         </div>
+      </aside>
+    </>
+  );
+}
 
-        <div className="patients-card">
-          <div className="patients-head">My Patients</div>
-          <div className="patients-list">
-            {patients.map((p, i) => {
-              const isActive = i < ACTIVE_PATIENT_SLOTS;
-              const isSelected = isActive && i === selectedIdx;
-              return (
-                <div className={`patient-row ${isSelected ? "selected" : ""}`} key={p.id}>
-                  <span className="patient-avatar">🧑🏽</span>
-                  <span className="patient-name">{p.name}</span>
-                  <button
-                    className={`check-btn ${isActive ? "" : "disabled"}`}
-                    disabled={!isActive}
-                    onClick={() => isActive && setSelectedIdx(i)}
-                    title={isActive ? "View readings" : "Not wired to live data"}
-                  >
-                    {isSelected ? "Viewing" : "Check"}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+/*  Main App — switches between the ward overview and a patient detail */
+export default function App() {
+  const [view, setView] = useState("ward");        // "ward" | "detail"
+  const [patients, setPatients] = useState(FALLBACK_PATIENTS);
+  const [selectedId, setSelectedId] = useState(null);
+  const [vitals, setVitals] = useState(null);
+  const [loadingVitals, setLoadingVitals] = useState(false);
+  const [graphError, setGraphError] = useState("");
+  const [openMetric, setOpenMetric] = useState(null);
+  const [ward, setWard] = useState([]);
+  const [ackedIds, setAckedIds] = useState({}); // locally dismissed emergencies
+
+  /* Load the roster once, so the detail view has profile info to show. */
+  useEffect(() => {
+    fetchPatients()
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) setPatients(list);
+      })
+      .catch(() => { /* keep fallback on failure */ });
+  }, []);
+
+  const selectedPatient =
+    patients.find((p) => p.id === selectedId) ||
+    (selectedId ? { id: selectedId, name: selectedId } : null);
+
+  /* Load vitals whenever we open a patient's detail view. */
+  useEffect(() => {
+    if (view !== "detail" || !selectedId) return;
+    let cancelled = false;
+    setLoadingVitals(true);
+    setGraphError("");
+    fetchGraphData(selectedId)
+      .then((v) => { if (!cancelled) setVitals(v); })
+      .catch((error) => {
+        if (!cancelled) { setVitals(null); setGraphError(error.message); }
+      })
+      .finally(() => { if (!cancelled) setLoadingVitals(false); });
+    return () => { cancelled = true; };
+  }, [view, selectedId]);
+
+  const openPatient = (id) => {
+    setSelectedId(id);
+    setView("detail");
+  };
+
+  /* Poll the ward for EMERGENCY patients so the banner works on any screen. */
+  useEffect(() => {
+    let cancelled = false;
+    const poll = () => {
+      fetch(`${API_BASE}/ward`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (!cancelled && d) setWard(d.patients || []); })
+        .catch(() => {});
+    };
+    poll();
+    const timer = setInterval(poll, 5000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, []);
+
+  /* Re-arm: once a patient leaves EMERGENCY, clear their acknowledgement so a
+     new emergency for them will alert again. */
+  useEffect(() => {
+    setAckedIds((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const id of Object.keys(next)) {
+        const p = ward.find((w) => w.id === id);
+        if (!p || p.severity !== 2) { delete next[id]; changed = true; }
+      }
+      return changed ? next : prev;
+    });
+  }, [ward]);
+
+  const emergencies = ward.filter((p) => p.severity === 2 && !ackedIds[p.id]);
+
+  return (
+    <div className="tam-app">
+      <EmergencyBanner
+        emergencies={emergencies}
+        onAcknowledge={(id) => setAckedIds((prev) => ({ ...prev, [id]: true }))}
+        onView={openPatient}
+      />
+
+      {/* ---------------- Sidebar ---------------- */}
+      <aside className="sidebar">
+        <div className="logo">TAM</div>
+        <nav className="side-nav">
+          <button
+            className={`side-icon ${view === "ward" ? "active" : ""}`}
+            aria-label="Ward"
+            onClick={() => setView("ward")}
+          >
+            <Icon.Home />
+          </button>
+          <button className="side-icon" aria-label="Notifications"><Icon.Bell /></button>
+          <button className="side-icon" aria-label="Vitals"><Icon.Pulse /></button>
+        </nav>
+        <div className="side-bottom">
+          <button className="side-icon" aria-label="Settings"><Icon.Settings /></button>
+          <button className="side-icon" aria-label="Logout"><Icon.Logout /></button>
         </div>
       </aside>
+
+      {view === "ward" ? (
+        <main className="main-col ward-main">
+          <div className="search-bar">
+            <input type="text" placeholder="Search" />
+            <Icon.Search />
+          </div>
+
+          <div className="greeting-banner">
+            <div>
+              <span className="greeting-date">Ward overview</span>
+              <h2>Patient Monitor</h2>
+              <p>Most urgent at the top — silent devices first</p>
+            </div>
+            <div className="doctor-avatar" aria-hidden="true">🏥</div>
+          </div>
+
+          <WardOverview onSelectPatient={openPatient} refreshMs={10000} />
+        </main>
+      ) : (
+        <PatientDetail
+          patient={selectedPatient}
+          vitals={vitals}
+          loadingVitals={loadingVitals}
+          graphError={graphError}
+          onOpenMetric={setOpenMetric}
+          onBack={() => setView("ward")}
+        />
+      )}
 
       <VitalModal metric={openMetric} onClose={() => setOpenMetric(null)} />
     </div>
